@@ -2,18 +2,28 @@
 #include<iostream>
 #include<thread>
 #include<queue>
+#include<mutex>
 #include<functional>
+#include<stop_token> // jthread only
 #include<condition_variable>
 
 class ThreadPool{
-	std::queue<std::function<void()>> _task; // queue de fonction à exécuter
-	std::condition_variable _wakeUp;// condVar
-	int _runningTasks = 0;// runninTask
+private:
+	std::queue<std::function<void()>> tasks; 
+	std::vector<std::thread> threads;
+	std::condition_variable wakeUp;
+	std::mutex mutex;
+	unsigned int coreCount = 0;
+	int runningTasks = 0;
 
+public:
 	ThreadPool(); // constructeur 
 	~ThreadPool();// destructeur stopToken
 	
-	void SubmitTask(std::function<void()>& _task);// void SubmitTask();
-	void WorkerLoop();// WorkerLoop();
+	bool RetrieveCoreNumber(const unsigned int _core);
+	void SubmitTask(std::function<void()>& _task);
+	void WorkerLoop();
 };
+
+// TEST : MAISON
 
