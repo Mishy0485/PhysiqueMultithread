@@ -26,8 +26,6 @@ void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 {
 	Body& _a = _bodies[_contact.a];
 	Body& _b = _bodies[_contact.b];
-	const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
-	const Material& _materialB = *_b.material;
 
 	/* Impulsion normale : cumulée et jamais négative (un contact pousse, il ne tire pas) */
 	const float _normalSpeed = Dot(_b.velocity - _a.velocity, _contact.normal);
