@@ -56,6 +56,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
 {
 	contacts.clear();
+	const float _pushFactor = settings.positionCorrection / _subDeltaTime;
 	for (const Pair& _pair : pairs)
 	{
 		const Body& _a = _bodies[_pair.a];
@@ -78,14 +79,14 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 		_contact.b = _pair.b;
 		_contact.normal = _delta / _distance;
 		_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-		_contact._friction = sqrt(_materialA.friction * _materialB.friction);
+		_contact.friction = sqrt(_materialA.friction * _materialB.friction);
 
 
 		/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
 		const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
 		const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
 		const float _penetration = _reach - _distance;
-		const float _push = settings.positionCorrection * max(0.0f, _penetration - 0.2f) / _subDeltaTime;
+		const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
 		_contact.bias = max(_bounce, _push);
 		contacts.push_back(_contact);
 	}

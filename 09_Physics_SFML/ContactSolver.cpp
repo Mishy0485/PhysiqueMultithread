@@ -41,7 +41,7 @@ void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 	const sf::Vector2f _tangent(-_contact.normal.y, _contact.normal.x);
 	const float _tangentSpeed = Dot(_b.velocity - _a.velocity, _tangent);
 
-	const float _maxFriction = _contact._friction * _contact.normalImpulse;
+	const float _maxFriction = _contact.friction * _contact.normalImpulse;
 
 	const float _oldTangent = _contact.tangentImpulse;
 
