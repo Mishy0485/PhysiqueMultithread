@@ -1,15 +1,13 @@
-#include "ThreadPool.h"
-
+/*
 // Initialise all threads
-ThreadPool::ThreadPool(){
-	coreCount = std::thread::hardware_concurrency();
-	if (!RetrieveCoreNumber(coreCount)) {
-		coreCount = 1; 
+ThreadPool::ThreadPool(unsigned int n){
+	if (!RetrieveCoreNumber(n)) {
+		n = 1; 
 		std::cout << "Running on Mono !" << std::endl; // a voir si return error
 	}
 
-	for (unsigned int _index = 0; _index < coreCount; _index++) {
-		threads.emplace_back([&]() {
+	for (unsigned int _index = 0; _index < n; _index++) {
+		threads.emplace_back([this]() {
 			WorkerLoop();
 		});
 	}
@@ -17,10 +15,11 @@ ThreadPool::ThreadPool(){
 
 // wait all finished
 ThreadPool::~ThreadPool() {
-	std::unique_lock<std::mutex> _lock(mutex);
-	wakeUp.wait(_lock, [&]() {
-		return tasks.empty() && runningTasks == 0;
-	});
+	{
+		std::lock_guard<std::mutex> _lock(mutex);
+		isDone = true;
+	}
+	wakeUp.notify_all();
 
 	for (std::thread& _thread : threads) {
 		_thread.join();
@@ -29,20 +28,19 @@ ThreadPool::~ThreadPool() {
 }
 
 
-bool ThreadPool::RetrieveCoreNumber(const unsigned int _core)
+bool ThreadPool::RetrieveCoreNumber(const unsigned int _cores)
 {
-	if (_core == 0) {
+	if (_cores == 0) {
 		return false;
 	}
 	return true;
 }
 
 // threadSafe
-void ThreadPool::SubmitTask(std::function<void()>& _toDo){ 
+void ThreadPool::SubmitTask(std::function<void()> _toDo){ 
 	{
 		std::lock_guard<std::mutex> _guard(mutex);
-		tasks.push(move(_toDo));
-		runningTasks++;
+		tasks.push(std::move(_toDo));
 	}
 	wakeUp.notify_one();
 }
@@ -54,18 +52,45 @@ void ThreadPool::WorkerLoop(){
 		{
 			std::unique_lock<std::mutex> _lock(mutex);
 			wakeUp.wait(_lock, [&]() {
-				return !tasks.empty();
+				return !tasks.empty() || isDone;
 			});
 			if (tasks.empty()) return;
 
 			_task = std::move(tasks.front());
-			runningTasks--;
+			tasks.pop();
 		}
 
 		_task();
-
-		if (tasks.empty() && runningTasks == 0) {
-			wakeUp.notify_all();
-		}
 	}
 }
+
+
+
+
+#pragma once
+#include<iostream>
+#include<thread>
+#include<queue>
+#include<mutex>
+#include<functional>
+#include<stop_token> // jthread only
+#include<condition_variable>
+
+class ThreadPool {
+private:
+	std::queue<std::function<void()>> tasks;
+	std::condition_variable wakeUp;
+	std::mutex mutex;
+	bool isDone = false;
+	std::vector<std::thread> threads;
+
+public:
+	ThreadPool(unsigned int n = std::thread::hardware_concurrency()); // constructeur 
+	~ThreadPool();// destructeur  | stopToken only jthread
+
+	bool RetrieveCoreNumber(const unsigned int _core);
+	void SubmitTask(std::function<void()> _task);
+	void WorkerLoop();
+};
+
+// TEST : MAISON*/
