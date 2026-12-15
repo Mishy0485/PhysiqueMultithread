@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "../Common/ThreadPool.h"
 #include "../Common/SfmlHud.h"
 #include "CollisionDetector.h"
 #include "ContactSolver.h"
@@ -76,6 +77,8 @@ private:
 	int pegCount = 0;
 	CollisionDetector detector;
 	ContactSolver solver;
+	unique_ptr<ThreadPool> threadPool = make_unique<ThreadPool>(0); // Le pool de threads est créé une fois pour toutes, dans le constructeur. Il est vide si multithreaded est faux.
+	
 
 	bool multithreaded = false;
 	int threadCount = 1;

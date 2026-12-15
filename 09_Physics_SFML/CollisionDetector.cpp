@@ -1,4 +1,5 @@
 #include "CollisionDetector.h"
+#include "../Common/ThreadPool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +54,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	}
 }
 
-void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
+void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime , ThreadPool& _threadPool)
 {
 	contacts.clear();
 	const float _pushFactor = settings.positionCorrection / _subDeltaTime;

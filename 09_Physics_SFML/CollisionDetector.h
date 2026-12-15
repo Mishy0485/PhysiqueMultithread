@@ -6,7 +6,7 @@
 #include "PhysicsTypes.h"
 
 using namespace std;
-
+class ThreadPool;
 /*
 * La détection des collisions, en deux étapes :
 *   - Broad phase  : une grille donne les paires de corps PROCHES (leurs boîtes se touchent) ;
@@ -19,7 +19,7 @@ public:
 
 	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
 	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
-	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
+	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime , ThreadPool& _threadPool);
 
 	vector<Contact>& GetContacts()
 	{

@@ -77,6 +77,7 @@ void PhysicsWorld::SetThreading(const bool _multithreaded, const int _threadCoun
 {
 	multithreaded = _multithreaded;
 	threadCount = _threadCount;
+	threadPool = make_unique<ThreadPool>(multithreaded ? threadCount : 0);
 }
 
 string PhysicsWorld::GetModeLabel() const
@@ -108,7 +109,7 @@ void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameP
 		}
 		{
 			StageScope _scope(_profile, "Narrow phase");
-			detector.NarrowPhase(bodies, _subDeltaTime);
+			detector.NarrowPhase(bodies, _subDeltaTime, *threadPool);
 		}
 		{
 			StageScope _scope(_profile, "Solveur");
