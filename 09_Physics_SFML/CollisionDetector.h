@@ -36,4 +36,5 @@ private:
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
 	vector<Pair> pairs;
 	vector<Contact> contacts;
+	vector<vector<Contact>> batchContacts;
 };

@@ -56,40 +56,59 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 
 void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime , ThreadPool& _threadPool)
 {
-	contacts.clear();
+	constexpr int _batchSize = 1000;
 	const float _pushFactor = settings.positionCorrection / _subDeltaTime;
-	for (const Pair& _pair : pairs)
+	const int _pairCount = static_cast<int>(pairs.size());
+	const int _batchCount = (_pairCount + _batchSize - 1) / _batchSize;
+
+	batchContacts.resize(_batchCount);
+	for (vector<Contact>& _batch : batchContacts)
 	{
-		const Body& _a = _bodies[_pair.a];
-		const Body& _b = _bodies[_pair.b];
+		_batch.clear();
+	}
 
-		const sf::Vector2f _delta = _b.position - _a.position;
-		const float _distanceSquared = Dot(_delta, _delta);
-		const float _reach = _a.radius + _b.radius;
-		if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+	_threadPool.ParallelFor(_pairCount, _batchSize, [&](const int _batchIndex, const int _begin, const int _end)
 		{
-			continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
-		}
+			vector<Contact>& _out = batchContacts[_batchIndex]; // le vecteur de CE lot
 
-		const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
-		const Material& _materialB = *_b.material;
-		const float _restitution = max(_materialA.restitution, _materialB.restitution);
+			for (int _i = _begin; _i < _end; ++_i)               // ← que la tranche du lot
+			{
+				const Pair& _pair = pairs[_i];                   // ← ajouté
+				const Body& _a = _bodies[_pair.a];
+				const Body& _b = _bodies[_pair.b];
 
-		const float _distance = sqrt(_distanceSquared);
-		Contact _contact;
-		_contact.a = _pair.a;
-		_contact.b = _pair.b;
-		_contact.normal = _delta / _distance;
-		_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-		_contact.friction = sqrt(_materialA.friction * _materialB.friction);
+				const sf::Vector2f _delta = _b.position - _a.position;
+				const float _distanceSquared = Dot(_delta, _delta);
+				const float _reach = _a.radius + _b.radius;
+				if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+				{
+					continue;
+				}
 
+				const Material& _materialA = *_a.material;
+				const Material& _materialB = *_b.material;
+				const float _restitution = max(_materialA.restitution, _materialB.restitution);
 
-		/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
-		const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
-		const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
-		const float _penetration = _reach - _distance;
-		const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
-		_contact.bias = max(_bounce, _push);
-		contacts.push_back(_contact);
+				const float _distance = sqrt(_distanceSquared);
+				Contact _contact;
+				_contact.a = _pair.a;
+				_contact.b = _pair.b;
+				_contact.normal = _delta / _distance;
+				_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+				_contact.friction = sqrt(_materialA.friction * _materialB.friction);
+
+				const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
+				const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
+				const float _penetration = _reach - _distance;
+				const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
+				_contact.bias = max(_bounce, _push);
+				_out.push_back(_contact);                        // ← dans le vecteur du lot
+			}
+		});
+
+	contacts.clear();
+	for (const vector<Contact>& _batch : batchContacts)          // dans l'ordre des lots
+	{
+		contacts.insert(contacts.end(), _batch.begin(), _batch.end());
 	}
 }

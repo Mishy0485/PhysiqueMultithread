@@ -13,17 +13,16 @@ namespace
 
 void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& _pool) const
 {
-	_pool.ParallelFor(_iterations, 100, [&](int batch, int begin, int end) 
-		{
 			for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 			{
-				for (Contact& _contact : _contacts)
-				{
-					SolveContact(_contact, _bodies);
-				}
+				_pool.ParallelFor(static_cast<int>(_contacts.size()),1000,[this, &_contacts, &_bodies](int _batchIndex, int _begin, int _end)
+					{
+						for (int i = _begin; i < _end; ++i)
+						{
+							SolveContact(_contacts[i], _bodies);
+						}
+					});
 			}
-		});
-
 }
 
 void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
