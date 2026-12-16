@@ -1,5 +1,4 @@
 #include "CollisionDetector.h"
-
 #include <algorithm>
 #include <cmath>
 
@@ -17,11 +16,11 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 	grid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
 }
 
-void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
+/*void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
 {
 	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
 
-	/* Chaque corps mobile contre les corps des 9 cellules autour */
+	//Chaque corps mobile contre les corps des 9 cellules autour
 	pairs.clear();
 	for (int _index = _firstMoving; _index < static_cast<int>(_bodies.size()); ++_index)
 	{
@@ -43,7 +42,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 					}
 					const Body& _otherBody = _bodies[_other];
 					const float _reach = _body.radius + _otherBody.radius;
-					if (abs(_body.position.x - _otherBody.position.x) < _reach && abs(_body.position.y - _otherBody.position.y) < _reach)
+					if (fabsf(_body.position.x - _otherBody.position.x) < _reach && fabsf(_body.position.y - _otherBody.position.y) < _reach)
 					{
 						pairs.push_back({ _index, _other }); // Un seul vector pour toutes les paires
 					}
@@ -51,10 +50,52 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 			}
 		}
 	}
+}*/
+
+void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool)
+{
+	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
+
+	//Chaque corps mobile contre les corps des 9 cellules autour 
+	pairs.clear();
+
+	_threadPool.ParallelFor(_bodies.size(), 200, [&](int _batch, int _begin, int _end) {
+
+		for (int _index = _begin; _index < _end; ++_index)
+		{
+			const Body& _body = _bodies[_index];
+			const int _cellX = grid.CellX(grid.CellOf(_index));
+			const int _cellY = grid.CellY(grid.CellOf(_index));
+
+			for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
+			{
+				for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
+				{
+					const int _cell = grid.CellAt(_x, _y);
+					for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+					{
+						const int _other = grid.ItemAt(_slot);
+						if (_other >= _firstMoving && _other <= _index)
+						{
+							continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
+						}
+						const Body& _otherBody = _bodies[_other];
+						const float _reach = _body.radius + _otherBody.radius;
+						if (fabsf(_body.position.x - _otherBody.position.x) < _reach && fabsf(_body.position.y - _otherBody.position.y) < _reach)
+						{
+							lock_guard<mutex> _guard(pairMutex);
+							pairs.push_back({ _index, _other }); // Un seul vector pour toutes les paires
+						}
+					}
+				}
+			}
+		}
+	});
 }
 
 void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
 {
+	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
 	contacts.clear();
 	for (const Pair& _pair : pairs)
 	{
