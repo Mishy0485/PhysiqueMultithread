@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "../Common/ThreadPool.h"
 #include "PhysicsTypes.h"
 
 using namespace std;
@@ -14,7 +15,7 @@ using namespace std;
 class ContactSolver
 {
 public:
-	void Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations) const;
+	void Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& pool) const;
 
 private:
 	void SolveContact(Contact& _contact, vector<Body>& _bodies) const;

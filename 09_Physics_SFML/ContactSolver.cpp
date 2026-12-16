@@ -11,15 +11,19 @@ namespace
 	}
 }
 
-void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations) const
+void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& _pool) const
 {
-	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
-	{
-		for (Contact& _contact : _contacts)
+	_pool.ParallelFor(_iterations, 100, [&](int batch, int begin, int end) 
 		{
-			SolveContact(_contact, _bodies);
-		}
-	}
+			for (int _iteration = 0; _iteration < _iterations; ++_iteration)
+			{
+				for (Contact& _contact : _contacts)
+				{
+					SolveContact(_contact, _bodies);
+				}
+			}
+		});
+
 }
 
 void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const

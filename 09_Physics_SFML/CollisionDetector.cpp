@@ -62,6 +62,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 	{
 		const Body& _a = _bodies[_pair.a];
 		const Body& _b = _bodies[_pair.b];
+
 		const sf::Vector2f _delta = _b.position - _a.position;
 		const float _distanceSquared = Dot(_delta, _delta);
 		const float _reach = _a.radius + _b.radius;

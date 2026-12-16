@@ -113,7 +113,7 @@ void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameP
 		}
 		{
 			StageScope _scope(_profile, "Solveur");
-			solver.Solve(detector.GetContacts(), bodies, settings.solverIterations);
+			solver.Solve(detector.GetContacts(), bodies, settings.solverIterations,*threadPool);
 		}
 		{
 			StageScope _scope(_profile, "Integration");
@@ -146,6 +146,7 @@ void PhysicsWorld::IntegrateVelocities(const float _subDeltaTime, const MouseInp
 
 void PhysicsWorld::IntegratePositions(const float _subDeltaTime)
 {
+	//threadPool->ParallelFor()
 	for (int _index = pegCount; _index < static_cast<int>(bodies.size()); ++_index)
 	{
 		Body& _body = bodies[_index];
