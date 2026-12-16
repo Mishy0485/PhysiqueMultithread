@@ -1,7 +1,9 @@
 #pragma once
 
 #include <vector>
+#include <mutex>
 
+#include "../Common/ThreadPool.h"
 #include "../Common/UniformGrid.h"
 #include "PhysicsTypes.h"
 
@@ -19,6 +21,7 @@ public:
 
 	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
 	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
+	//void BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool);
 	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
 
 	vector<Contact>& GetContacts()
@@ -33,11 +36,13 @@ public:
 
 private:
 	const PhysicsSettings& settings;
-	UniformGrid staticGrid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
-	UniformGrid movingGrid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
+	//UniformGrid staticGrid; 
+	//UniformGrid movingGrid; 
+	UniformGrid grid; 
 	vector<Pair> pairs;
 	vector<Contact> contacts;
 	bool staticGridMade = false;
 	//vector<float> slotX, slotY, slotR;
 	//vector<int> slotId;
+	mutex pairMutex;
 };
