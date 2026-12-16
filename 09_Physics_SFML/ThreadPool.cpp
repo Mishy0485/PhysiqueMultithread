@@ -32,7 +32,7 @@ bool ThreadPool::RetrieveCoreNumber(const unsigned int _cores)
 {
 	if (_cores == 0) {
 		return false;
-	}
+	} 
 	return true;
 }
 

@@ -52,6 +52,17 @@ public:
 		Sort();
 	}
 
+	//template <class PositionOf>
+	//void BuildStatic(const int _count, PositionOf _positionOf)
+	//{
+	//	Resize(_count);
+	//	for (int _index = 0; _index < _count; ++_index)
+	//	{
+	//		SetCell(_index, CellIndex(_positionOf(_index)));
+	//	}
+	//	Sort();
+	//}
+
 	void Resize(const int _count)
 	{
 		cellOfItem.resize(_count);
