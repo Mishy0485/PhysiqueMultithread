@@ -13,9 +13,12 @@ namespace
 CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 	: settings(_settings)
 {
-	staticGrid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
-	movingGrid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
+	//staticGrid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
+	//movingGrid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
+	grid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
 }
+
+#pragma region Micro opti 
 
 /*void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
 {
@@ -186,31 +189,8 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 		}
 	}
 }*/
-		for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
-		{
-			for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
-			{
-				const int _cell = grid.CellAt(_x, _y);
-				for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
-				{
-					const int _other = grid.ItemAt(_slot);
-					if (_other >= _firstMoving && _other <= _index)
-					{
-						continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
-					}
-					const Body& _otherBody = _bodies[_other];
-					const float _reach = _body.radius + _otherBody.radius;
-					if (fabsf(_body.position.x - _otherBody.position.x) < _reach && fabsf(_body.position.y - _otherBody.position.y) < _reach)
-					{
-						pairs.push_back({ _index, _other }); // Un seul vector pour toutes les paires
-					}
-				}
-			}
-		}
-	}
-}*/
 
-void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool)
+/*void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool)
 {
 	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
 
@@ -249,41 +229,190 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 			}
 		}
 	});
+}*/
+#pragma endregion
+
+
+/*void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
+{
+	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
+
+	//Chaque corps mobile contre les corps des 9 cellules autour 
+	//pairs.clear();
+	
+	const int _count = static_cast<int>(_bodies.size()) - _firstMoving;
+	const int _chunkSize = 40; // a voir mais pour le momnt meilleur val                                  
+	const int _totalChunks = (_count + _chunkSize - 1) / _chunkSize;  
+
+	allPairs.resize(_totalChunks);
+	for (auto& _v : allPairs) _v.clear();
+
+	for (int _chunkId = 0; _chunkId < _totalChunks; _chunkId++) // mono 
+	{
+		const int _begin = _firstMoving + _chunkId * _chunkSize;
+		const int _end = min(_begin + _chunkSize, static_cast<int>(_bodies.size()));
+
+		for (int _index = _begin; _index < _end; ++_index)
+		{
+			const Body& _body = _bodies[_index];
+			const int _cellX = grid.CellX(grid.CellOf(_index));
+			const int _cellY = grid.CellY(grid.CellOf(_index));
+
+			for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
+			{
+				for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
+				{
+					const int _cell = grid.CellAt(_x, _y);
+					for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+					{
+						const int _other = grid.ItemAt(_slot);
+						if (_other >= _firstMoving && _other <= _index)
+						{
+							continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
+						}
+						const Body& _otherBody = _bodies[_other];
+						const float _reach = _body.radius + _otherBody.radius;
+						if (fabsf(_body.position.x - _otherBody.position.x) < _reach && fabsf(_body.position.y - _otherBody.position.y) < _reach)
+						{
+							allPairs[_chunkId].push_back({_index, _other}); // Un seul vector pour toutes les paires
+						}
+					}
+				}
+			}
+		}
+	}
+}*/
+
+void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _pool)
+{
+	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
+
+	//Chaque corps mobile contre les corps des 9 cellules autour 
+	//pairs.clear();
+
+	const int _count = static_cast<int>(_bodies.size()) - _firstMoving;
+	const int _chunkSize = 135; // a voir mais pour le momnt meilleur val                                  
+	const int _totalChunks = (_count + _chunkSize - 1) / _chunkSize;
+
+	allPairs.resize(_totalChunks);
+	for (auto& _v : allPairs) _v.clear();
+
+	_pool.ParallelFor(_count, _chunkSize, [&](int _batchId, int _begin, int _end) {
+		{
+			for (int _index = _begin; _index < _end; ++_index)
+			{
+				const Body& _body = _bodies[_index];
+				const int _cellX = grid.CellX(grid.CellOf(_index));
+				const int _cellY = grid.CellY(grid.CellOf(_index));
+
+				for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
+				{
+					for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
+					{
+						const int _cell = grid.CellAt(_x, _y);
+						for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+						{
+							const int _other = grid.ItemAt(_slot);
+							if (_other >= _firstMoving && _other <= _index)
+							{
+								continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
+							}
+							const Body& _otherBody = _bodies[_other];
+							const float _reach = _body.radius + _otherBody.radius;
+							if (fabsf(_body.position.x - _otherBody.position.x) < _reach && fabsf(_body.position.y - _otherBody.position.y) < _reach)
+							{
+								allPairs[_batchId].push_back({ _index, _other }); // Un seul vector pour toutes les paires
+							}
+						}
+					}
+				}
+			}
+		}
+	});
 }
 
-void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
+/*void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
 {
 	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
 	contacts.clear();
-	for (const Pair& _pair : pairs)
+	for (const vector<Pair>& _pairVec : allPairs)
 	{
-		const Body& _a = _bodies[_pair.a];
-		const Body& _b = _bodies[_pair.b];
-		const sf::Vector2f _delta = _b.position - _a.position;
-		const float _distanceSquared = Dot(_delta, _delta);
-		const float _reach = _a.radius + _b.radius;
-		if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+		for (const Pair& _pair : _pairVec)
 		{
-			continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+			const Body& _a = _bodies[_pair.a];
+			const Body& _b = _bodies[_pair.b];
+			const sf::Vector2f _delta = _b.position - _a.position;
+			const float _distanceSquared = Dot(_delta, _delta);
+			const float _reach = _a.radius + _b.radius;
+			if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+			{
+				continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+			}
+
+			const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
+			const shared_ptr<const Material> _materialB = _b.material;
+			const float _restitution = max(_materialA->restitution, _materialB->restitution);
+
+			const float _distance = sqrt(_distanceSquared);
+			Contact _contact;
+			_contact.a = _pair.a;
+			_contact.b = _pair.b;
+			_contact.normal = _delta / _distance;
+			_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+
+			// Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration 
+			const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
+			const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
+			const float _penetration = _reach - _distance;
+			const float _push = settings.positionCorrection * max(0.0f, _penetration - 0.2f) / _subDeltaTime;
+			_contact.bias = max(_bounce, _push);
+			contacts.push_back(_contact);
+		}
+	}
+}*/
+
+void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime, ThreadPool& _pool)
+{
+	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
+	contacts.clear();
+
+	_pool.ParallelFor(allPairs.size(), 1, [&](int _batchId, int _begin, int _end) {
+		{
+			vector<Pair> _currentVec = allPairs[_batchId];
+
+			pairMutex.lock(); // mutex 5 fois moins che qu'un lock guard mais quand meme 2 fois plus cher min que sans protection
+			for (Pair& _pair : _currentVec) {
+				const Body& _a = _bodies[_pair.a];
+				const Body& _b = _bodies[_pair.b];
+				const sf::Vector2f _delta = _b.position - _a.position;
+				const float _distanceSquared = Dot(_delta, _delta);
+				const float _reach = _a.radius + _b.radius;
+				if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+				{
+					continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+				}
+
+				const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
+				const shared_ptr<const Material> _materialB = _b.material;
+				const float _restitution = max(_materialA->restitution, _materialB->restitution);
+
+				const float _distance = sqrt(_distanceSquared);
+				Contact _contact;
+				_contact.a = _pair.a;
+				_contact.b = _pair.b;
+				_contact.normal = _delta / _distance;
+				_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+
+				// Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration 
+				const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
+				const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
+				const float _penetration = _reach - _distance;
+				const float _push = settings.positionCorrection * max(0.0f, _penetration - 0.2f) / _subDeltaTime;
+				_contact.bias = max(_bounce, _push);
+				contacts.push_back(_contact);
+			}
+			pairMutex.unlock();
 		}
 
-		const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-		const shared_ptr<const Material> _materialB = _b.material;
-		const float _restitution = max(_materialA->restitution, _materialB->restitution);
-
-		const float _distance = sqrt(_distanceSquared);
-		Contact _contact;
-		_contact.a = _pair.a;
-		_contact.b = _pair.b;
-		_contact.normal = _delta / _distance;
-		_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-
-		/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
-		const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
-		const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
-		const float _penetration = _reach - _distance;
-		const float _push = settings.positionCorrection * max(0.0f, _penetration - 0.2f) / _subDeltaTime;
-		_contact.bias = max(_bounce, _push);
-		contacts.push_back(_contact);
-	}
+	});
 }
