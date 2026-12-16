@@ -378,7 +378,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 
 	_pool.ParallelFor(allPairs.size(), 1, [&](int _batchId, int _begin, int _end) {
 		{
-			vector<Pair> _currentVec = allPairs[_batchId];
+			vector<Pair> _currentVec = allPairs[_batchId]; // pour eviter le mutex est il possible de trouver une maniere d'ordonner pour ne pas ecrire ou lire les meme valeur ( je pense pas )
 
 			pairMutex.lock(); // mutex 5 fois moins che qu'un lock guard mais quand meme 2 fois plus cher min que sans protection
 			for (Pair& _pair : _currentVec) {
