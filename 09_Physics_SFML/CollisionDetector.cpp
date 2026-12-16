@@ -69,11 +69,11 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 
 	_threadPool.ParallelFor(_pairCount, _batchSize, [&](const int _batchIndex, const int _begin, const int _end)
 		{
-			vector<Contact>& _out = batchContacts[_batchIndex]; // le vecteur de CE lot
+			vector<Contact>& _out = batchContacts[_batchIndex];
 
-			for (int _i = _begin; _i < _end; ++_i)               // ← que la tranche du lot
+			for (int _i = _begin; _i < _end; ++_i)               
 			{
-				const Pair& _pair = pairs[_i];                   // ← ajouté
+				const Pair& _pair = pairs[_i];                  
 				const Body& _a = _bodies[_pair.a];
 				const Body& _b = _bodies[_pair.b];
 
