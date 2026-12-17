@@ -339,26 +339,36 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 	{
 		for (const Pair& _pair : _pairVec)
 		{
-		const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
-		const Material& _materialB = *_b.material;
-		const float _restitution = max(_materialA.restitution, _materialB.restitution);
+			const Body& _a = _bodies[_pair.a];
+			const Body& _b = _bodies[_pair.b];
+			const sf::Vector2f _delta = _b.position - _a.position;
+			const float _distanceSquared = Dot(_delta, _delta);
+			const float _reach = _a.radius + _b.radius;
+			if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+			{
+				continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+			}
 
-		const float _distance = sqrt(_distanceSquared);
-		Contact _contact;
-		_contact.a = _pair.a;
-		_contact.b = _pair.b;
-		_contact.normal = _delta / _distance;
-		_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-		_contact.friction = sqrt(_materialA.friction * _materialB.friction);
+			const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
+			const Material& _materialB = *_b.material;
+			const float _restitution = max(_materialA.restitution, _materialB.restitution);
+
+			const float _distance = sqrt(_distanceSquared);
+			Contact _contact;
+			_contact.a = _pair.a;
+			_contact.b = _pair.b;
+			_contact.normal = _delta / _distance;
+			_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+			_contact.friction = sqrt(_materialA.friction * _materialB.friction);
 
 
-		/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
-		const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
-		const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
-		const float _penetration = _reach - _distance;
-		const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
-		_contact.bias = max(_bounce, _push);
-		contacts.push_back(_contact);
+			/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
+			const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
+			const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
+			const float _penetration = _reach - _distance;
+			const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
+			_contact.bias = max(_bounce, _push);
+			contacts.push_back(_contact);
 		}
 	}
 }
