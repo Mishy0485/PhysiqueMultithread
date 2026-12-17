@@ -1,6 +1,7 @@
 #include "ContactSolver.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace
@@ -11,24 +12,84 @@ namespace
 	}
 }
 
-void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& _pool) const
+
+void ContactSolver::ColorContacts(const vector<Contact>& _contacts, const vector<Body>& _bodies)
 {
-			for (int _iteration = 0; _iteration < _iterations; ++_iteration)
-			{
-				_pool.ParallelFor(static_cast<int>(_contacts.size()),1000,[this, &_contacts, &_bodies](int _batchIndex, int _begin, int _end)
-					{
-						for (int i = _begin; i < _end; ++i)
-						{
-							SolveContact(_contacts[i], _bodies);
-						}
-					});
-			}
+	
+	colorGroups.resize(maxColors + 1);
+	for (vector<int>& _group : colorGroups)
+	{
+		_group.clear();
+	}
+	bodyColorMask.assign(_bodies.size(), 0);
+
+	for (int i = 0; i < static_cast<int>(_contacts.size()); ++i)
+	{
+		const Contact& _contact = _contacts[i];
+
+		
+		const bool _aDynamic = _bodies[_contact.a].inverseMass > 0.0f;
+		const bool _bDynamic = _bodies[_contact.b].inverseMass > 0.0f;
+
+		const uint64_t _used = (_aDynamic ? bodyColorMask[_contact.a] : 0)
+			| (_bDynamic ? bodyColorMask[_contact.b] : 0);
+
+		
+		int _color = 0;
+		while (_color < maxColors && (_used & (1ull << _color)))
+		{
+			++_color;
+		}
+
+		colorGroups[_color].push_back(i);
+
+		if (_color < maxColors)
+		{
+			const uint64_t _bit = 1ull << _color;
+			if (_aDynamic) bodyColorMask[_contact.a] |= _bit;
+			if (_bDynamic) bodyColorMask[_contact.b] |= _bit;
+		}
+	}
 }
 
+void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& _pool)
+{
+	constexpr int _batchSize = 1000;
+
+	
+	ColorContacts(_contacts, _bodies);
+
+	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
+	{
+		for (int _color = 0; _color < maxColors; ++_color)
+		{
+			const vector<int>& _group = colorGroups[_color];
+			if (_group.empty()) continue;
+
+			
+			_pool.ParallelFor(static_cast<int>(_group.size()), _batchSize,
+				[this, &_group, &_contacts, &_bodies](int, int _begin, int _end)
+				{
+					for (int i = _begin; i < _end; ++i)
+					{
+						SolveContact(_contacts[_group[i]], _bodies);
+					}
+				});
+		}
+
+		
+		for (const int _index : colorGroups[maxColors])
+		{
+			SolveContact(_contacts[_index], _bodies);
+		}
+	}
+}
 void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 {
+
 	Body& _a = _bodies[_contact.a];
 	Body& _b = _bodies[_contact.b];
+
 
 	/* Impulsion normale : cumulée et jamais négative (un contact pousse, il ne tire pas) */
 	const float _normalSpeed = Dot(_b.velocity - _a.velocity, _contact.normal);
@@ -53,4 +114,5 @@ void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 	const sf::Vector2f _tangentImpulse = _tangent * (_contact.tangentImpulse - _oldTangent);
 	_a.velocity -= _tangentImpulse * _a.inverseMass;
 	_b.velocity += _tangentImpulse * _b.inverseMass;
+	
 }

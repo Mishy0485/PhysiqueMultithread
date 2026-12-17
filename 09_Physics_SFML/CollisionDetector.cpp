@@ -62,6 +62,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 	const int _batchCount = (_pairCount + _batchSize - 1) / _batchSize;
 
 	batchContacts.resize(_batchCount);
+	
 	for (vector<Contact>& _batch : batchContacts)
 	{
 		_batch.clear();
@@ -102,12 +103,12 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 				const float _penetration = _reach - _distance;
 				const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
 				_contact.bias = max(_bounce, _push);
-				_out.push_back(_contact);                        // ← dans le vecteur du lot
+				_out.push_back(_contact);
 			}
 		});
 
 	contacts.clear();
-	for (const vector<Contact>& _batch : batchContacts)          // dans l'ordre des lots
+	for (const vector<Contact>& _batch : batchContacts)
 	{
 		contacts.insert(contacts.end(), _batch.begin(), _batch.end());
 	}
