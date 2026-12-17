@@ -42,6 +42,7 @@
     <ClCompile Include="PhysicsWorld.cpp">
       <Filter>Simulation</Filter>
     </ClCompile>
+    <ClCompile Include="ThreadPoolTemp.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BodyRenderer.h">
@@ -96,6 +97,9 @@
       <Filter>Common</Filter>
     </ClInclude>
     <ClInclude Include="..\Common\UniformGrid.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\ThreadPool.h">
       <Filter>Common</Filter>
     </ClInclude>
   </ItemGroup>

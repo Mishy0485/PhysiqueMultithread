@@ -149,8 +149,10 @@
     <ClCompile Include="PhysicsTest.cpp" />
     <ClCompile Include="PhysicsWindow.cpp" />
     <ClCompile Include="PhysicsWorld.cpp" />
+    <ClCompile Include="ThreadPoolTemp.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Common\ThreadPool.h" />
     <ClInclude Include="BodyRenderer.h" />
     <ClInclude Include="CollisionDetector.h" />
     <ClInclude Include="ContactSolver.h" />

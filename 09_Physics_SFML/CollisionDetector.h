@@ -1,7 +1,9 @@
 #pragma once
 
 #include <vector>
+#include <mutex>
 
+#include "../Common/ThreadPool.h"
 #include "../Common/UniformGrid.h"
 #include "PhysicsTypes.h"
 
@@ -17,9 +19,10 @@ class CollisionDetector
 public:
 	explicit CollisionDetector(const PhysicsSettings& _settings);
 
-	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
-	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
-	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
+	 //_firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes 
+	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _pool);
+	//void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
+	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime, ThreadPool& _pool);
 
 	vector<Contact>& GetContacts()
 	{
@@ -33,7 +36,15 @@ public:
 
 private:
 	const PhysicsSettings& settings;
-	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
-	vector<Pair> pairs;
+	/*UniformGrid staticGrid; 
+	UniformGrid movingGrid; */
+	UniformGrid grid; 
+	// vector<Pair> pairs;
 	vector<Contact> contacts;
+	bool staticGridMade = false;
+	/*vector<float> slotX, slotY, slotR;
+	vector<int> slotId;*/
+	// mutex pairMutex;
+
+	vector<vector<Pair>> allPairs;
 };
