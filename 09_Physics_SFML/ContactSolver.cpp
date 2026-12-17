@@ -16,23 +16,23 @@ namespace
 void ContactSolver::ColorContacts(const vector<Contact>& _contacts, const vector<Body>& _bodies)
 {
 	
-	colorGroups.resize(maxColors + 1);
+	if (colorGroups.size() != maxColors + 1)
+	{
+		colorGroups.resize(maxColors + 1);
+	}
 	for (vector<int>& _group : colorGroups)
 	{
 		_group.clear();
 	}
-	bodyColorMask.assign(_bodies.size(), 0);
+	bodyColorMask.resize(_bodies.size());
+	fill(bodyColorMask.begin(), bodyColorMask.end(), 0);
 
 	for (int i = 0; i < static_cast<int>(_contacts.size()); ++i)
 	{
 		const Contact& _contact = _contacts[i];
 
 		
-		const bool _aDynamic = _bodies[_contact.a].inverseMass > 0.0f;
-		const bool _bDynamic = _bodies[_contact.b].inverseMass > 0.0f;
-
-		const uint64_t _used = (_aDynamic ? bodyColorMask[_contact.a] : 0)
-			| (_bDynamic ? bodyColorMask[_contact.b] : 0);
+		const uint64_t _used = bodyColorMask[_contact.a] | bodyColorMask[_contact.b];
 
 		
 		int _color = 0;
@@ -46,8 +46,8 @@ void ContactSolver::ColorContacts(const vector<Contact>& _contacts, const vector
 		if (_color < maxColors)
 		{
 			const uint64_t _bit = 1ull << _color;
-			if (_aDynamic) bodyColorMask[_contact.a] |= _bit;
-			if (_bDynamic) bodyColorMask[_contact.b] |= _bit;
+			bodyColorMask[_contact.a] |= _bit;
+			bodyColorMask[_contact.b] |= _bit;
 		}
 	}
 }
@@ -56,7 +56,6 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 {
 	constexpr int _batchSize = 1000;
 
-	
 	ColorContacts(_contacts, _bodies);
 
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
@@ -66,15 +65,24 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 			const vector<int>& _group = colorGroups[_color];
 			if (_group.empty()) continue;
 
-			
-			_pool.ParallelFor(static_cast<int>(_group.size()), _batchSize,
-				[this, &_group, &_contacts, &_bodies](int, int _begin, int _end)
+			if (_group.size() <= static_cast<size_t>(_batchSize))
+			{
+				for (const int _index : _group)
 				{
-					for (int i = _begin; i < _end; ++i)
+					SolveContact(_contacts[_index], _bodies);
+				}
+			}
+			else
+			{
+				_pool.ParallelFor(static_cast<int>(_group.size()), _batchSize,
+					[this, &_group, &_contacts, &_bodies](int, int _begin, int _end)
 					{
-						SolveContact(_contacts[_group[i]], _bodies);
-					}
-				});
+						for (int i = _begin; i < _end; ++i)
+						{
+							SolveContact(_contacts[_group[i]], _bodies);
+						}
+					});
+			}
 		}
 
 		

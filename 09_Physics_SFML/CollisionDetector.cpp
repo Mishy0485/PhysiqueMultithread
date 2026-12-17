@@ -299,7 +299,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 
 	_pool.ParallelFor(_count, _chunkSize, [&](int _batchId, int _begin, int _end) {
 		{
-			for (int _index = _begin; _index < _end; ++_index)
+			for (int _index = _begin + _firstMoving; _index < _end + _firstMoving; ++_index)
 			{
 				const Body& _body = _bodies[_index];
 				const int _cellX = grid.CellX(grid.CellOf(_index));
