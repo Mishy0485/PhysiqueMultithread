@@ -329,46 +329,62 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	});
 }
 
-void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime,ThreadPool& _pool)
+void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime, ThreadPool& _pool)
 {
-	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
-	contacts.clear();
+	constexpr int _batchSize = 1000;
 	const float _pushFactor = settings.positionCorrection / _subDeltaTime;
-	//for (const Pair& _pair : pairs)
-	for (const vector<Pair>& _pairVec : allPairs)
+	const int _batchCount = allPairs.size();
+
+	batchContacts.resize(_batchCount);
+	for (vector<Contact>& _batch : batchContacts)
 	{
-		for (const Pair& _pair : _pairVec)
+		_batch.clear();
+	}
+
+	_pool.ParallelFor(_batchCount, 2, [&](const int _batchIndex, const int _begin, const int _end)
 		{
-			const Body& _a = _bodies[_pair.a];
-			const Body& _b = _bodies[_pair.b];
-			const sf::Vector2f _delta = _b.position - _a.position;
-			const float _distanceSquared = Dot(_delta, _delta);
-			const float _reach = _a.radius + _b.radius;
-			if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+			vector<Contact>& _out = batchContacts[_batchIndex];
+			vector<Pair>& _outPairs = allPairs[_batchIndex];
+
+			for (const Pair& _pair : _outPairs)
 			{
-				continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+				const Body& _a = _bodies[_pair.a];
+				const Body& _b = _bodies[_pair.b];
+				const sf::Vector2f _delta = _b.position - _a.position;
+				const float _distanceSquared = Dot(_delta, _delta);
+				const float _reach = _a.radius + _b.radius;
+				if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
+				{
+					continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
+				}
+
+				const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
+				const Material& _materialB = *_b.material;
+				const float _restitution = max(_materialA.restitution, _materialB.restitution);
+
+				const float _distance = sqrt(_distanceSquared);
+				Contact _contact;
+				_contact.a = _pair.a;
+				_contact.b = _pair.b;
+				_contact.normal = _delta / _distance;
+				_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+				_contact.friction = sqrt(_materialA.friction * _materialB.friction);
+
+
+				/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
+				const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
+				const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
+				const float _penetration = _reach - _distance;
+				const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
+				_contact.bias = max(_bounce, _push);
+				_out.push_back(_contact);
 			}
-
-			const Material& _materialA = *_a.material; // On garde les matériaux vivants pendant le calcul
-			const Material& _materialB = *_b.material;
-			const float _restitution = max(_materialA.restitution, _materialB.restitution);
-
-			const float _distance = sqrt(_distanceSquared);
-			Contact _contact;
-			_contact.a = _pair.a;
-			_contact.b = _pair.b;
-			_contact.normal = _delta / _distance;
-			_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-			_contact.friction = sqrt(_materialA.friction * _materialB.friction);
-
-
-			/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
-			const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
-			const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
-			const float _penetration = _reach - _distance;
-			const float _push = _pushFactor * max(0.0f, _penetration - 0.2f);
-			_contact.bias = max(_bounce, _push);
-			contacts.push_back(_contact);
-		}
+		});
+	contacts.clear();
+	for (const vector<Contact>& _batch : batchContacts)          // dans l'ordre des lots
+	{
+		contacts.insert(contacts.end(), _batch.begin(), _batch.end());
 	}
 }
+
+

@@ -41,6 +41,7 @@ private:
 	UniformGrid grid; 
 	// vector<Pair> pairs;
 	vector<Contact> contacts;
+	vector<vector<Contact>> batchContacts;
 	bool staticGridMade = false;
 	/*vector<float> slotX, slotY, slotR;
 	vector<int> slotId;*/
