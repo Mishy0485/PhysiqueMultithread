@@ -344,7 +344,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 		_batch.clear();
 	}
 
-	_pool.ParallelFor(_batchCount, 2, [&](const int _batchIndex, const int _begin, const int _end)
+	_pool.ParallelFor(_batchCount, 1, [&](const int _batchIndex, const int _begin, const int _end)
 		{
 			vector<Contact>& _out = batchContacts[_batchIndex];
 			vector<Pair>& _outPairs = allPairs[_batchIndex];
