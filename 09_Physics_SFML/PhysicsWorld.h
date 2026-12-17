@@ -84,6 +84,4 @@ private:
 
 	bool multithreaded = false;
 	int threadCount = 1;
-
-	unique_ptr<ThreadPool> threadPool = make_unique<ThreadPool>(0); // Le pool de threads est créé une fois pour toutes, dans le constructeur. Il est vide si multithreaded est faux.
 };
