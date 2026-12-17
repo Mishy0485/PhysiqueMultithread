@@ -232,7 +232,6 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 }*/
 #pragma endregion
 
-
 /*void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
 {
 	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
@@ -288,10 +287,9 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
 
 	//Chaque corps mobile contre les corps des 9 cellules autour 
-	//pairs.clear();
 
 	const int _count = static_cast<int>(_bodies.size()) - _firstMoving;
-	const int _chunkSize = 135; // a voir mais pour le momnt meilleur val                                  
+	const int _chunkSize = 135; // a voir mais pour le moment : meilleur val                                  
 	const int _totalChunks = (_count + _chunkSize - 1) / _chunkSize;
 
 	allPairs.resize(_totalChunks);
@@ -331,7 +329,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	});
 }
 
-/*void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
+void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime,ThreadPool& _pool)
 {
 	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
 	contacts.clear();
@@ -369,49 +367,4 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 			contacts.push_back(_contact);
 		}
 	}
-}*/
-
-void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime, ThreadPool& _pool)
-{
-	// a tester avec un vector de vector ou petit lots a voir ce qu'est le petit lot
-	contacts.clear();
-
-	_pool.ParallelFor(allPairs.size(), 1, [&](int _batchId, int _begin, int _end) {
-		{
-			vector<Pair> _currentVec = allPairs[_batchId]; // pour eviter le mutex est il possible de trouver une maniere d'ordonner pour ne pas ecrire ou lire les meme valeur ( je pense pas )
-
-			// mutex 5 fois moins che qu'un lock guard mais quand meme 2 fois plus cher min que sans protection
-			for (Pair& _pair : _currentVec) {
-				const Body& _a = _bodies[_pair.a];
-				const Body& _b = _bodies[_pair.b];
-				const sf::Vector2f _delta = _b.position - _a.position;
-				const float _distanceSquared = Dot(_delta, _delta);
-				const float _reach = _a.radius + _b.radius;
-				if (_distanceSquared >= _reach * _reach || _distanceSquared < 1e-8f)
-				{
-					continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
-				}
-
-				const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-				const shared_ptr<const Material> _materialB = _b.material;
-				const float _restitution = max(_materialA->restitution, _materialB->restitution);
-
-				const float _distance = sqrt(_distanceSquared);
-				Contact _contact;
-				_contact.a = _pair.a;
-				_contact.b = _pair.b;
-				_contact.normal = _delta / _distance;
-				_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
-
-				// Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration 
-				const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
-				const float _bounce = _approachSpeed > 30.0f ? _restitution * _approachSpeed : 0.0f;
-				const float _penetration = _reach - _distance;
-				const float _push = settings.positionCorrection * max(0.0f, _penetration - 0.2f) / _subDeltaTime;
-				_contact.bias = max(_bounce, _push);
-				contacts.push_back(_contact);
-			}
-		}
-
-	});
 }

@@ -107,10 +107,6 @@ void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameP
 			StageScope _scope(_profile, "Broad phase");
 			detector.BroadPhase(bodies, pegCount, *threadPool);
 		}
-		/*{
-			StageScope _scope(_profile, "Broad phase");
-			detector.BroadPhase(bodies, pegCount);
-		}*/
 		{
 			StageScope _scope(_profile, "Narrow phase");
 			detector.NarrowPhase(bodies, _subDeltaTime, *threadPool);

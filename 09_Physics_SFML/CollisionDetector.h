@@ -44,7 +44,7 @@ private:
 	bool staticGridMade = false;
 	/*vector<float> slotX, slotY, slotR;
 	vector<int> slotId;*/
-	mutex pairMutex;
+	// mutex pairMutex;
 
 	vector<vector<Pair>> allPairs;
 };
