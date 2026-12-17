@@ -1,0 +1,8 @@
+threads;Integration;Broad phase;Narrow phase;Solveur;Sommets;frame_mediane_ms;gain
+1;4.29608;175.871;35.6179;337.71;2.96596;543.494;1
+
+broad opti :
+1 thread(s) : Integration 0.239532 ms, Broad phase 18.567 ms, Narrow phase 1.66238 ms, Solveur 23.9503 ms, Sommets 0.20928 ms, frame 43.6804 ms (x1)
+2 thread(s) : Integration 0.23851 ms, Broad phase 11.4427 ms, Narrow phase 2.06986 ms, Solveur 24.2605 ms, Sommets 0.208862 ms, frame 37.5478 ms (x1.16333)
+4 thread(s) : Integration 0.242521 ms, Broad phase 7.14922 ms, Narrow phase 2.11474 ms, Solveur 24.2934 ms, Sommets 0.217239 ms, frame 33.3413 ms (x1.3101)
+8 thread(s) : Integration 0.242971 ms, Broad phase 4.60655 ms, Narrow phase 1.85383 ms, Solveur 24.0458 ms, Sommets 0.186329 ms, frame 30.4179 ms (x1.43601)

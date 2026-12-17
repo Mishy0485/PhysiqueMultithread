@@ -42,6 +42,7 @@
     <ClCompile Include="PhysicsWorld.cpp">
       <Filter>Simulation</Filter>
     </ClCompile>
+    <ClCompile Include="ThreadPoolTemp.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BodyRenderer.h">

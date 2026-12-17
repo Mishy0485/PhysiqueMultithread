@@ -149,6 +149,7 @@
     <ClCompile Include="PhysicsTest.cpp" />
     <ClCompile Include="PhysicsWindow.cpp" />
     <ClCompile Include="PhysicsWorld.cpp" />
+    <ClCompile Include="ThreadPoolTemp.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Common\ThreadPool.h" />

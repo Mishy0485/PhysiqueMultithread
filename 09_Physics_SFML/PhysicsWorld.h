@@ -7,6 +7,7 @@
 
 #include "../Common/ThreadPool.h"
 #include "../Common/SfmlHud.h"
+#include "../Common/ThreadPool.h"
 #include "CollisionDetector.h"
 #include "ContactSolver.h"
 #include "MaterialLibrary.h"
@@ -33,6 +34,7 @@ using namespace std;
 *
 * Attention : chaque étape dépend de la précédente. Et le solveur écrit dans les DEUX corps d'un contact.
 */
+
 class PhysicsWorld
 {
 public:
@@ -82,4 +84,6 @@ private:
 
 	bool multithreaded = false;
 	int threadCount = 1;
+
+	unique_ptr<ThreadPool> threadPool = make_unique<ThreadPool>(0); // Le pool de threads est créé une fois pour toutes, dans le constructeur. Il est vide si multithreaded est faux.
 };
